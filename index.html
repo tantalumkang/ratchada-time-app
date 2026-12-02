@@ -1,0 +1,865 @@
+<!DOCTYPE html>
+<html lang="th">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>ระบบตอกบัตรและบันทึกเวลา — รัชดาฟู้ดส์</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script>
+        tailwind.config = {
+            theme: {
+                extend: {
+                    fontFamily: { sans: ['Prompt', 'sans-serif'] },
+                    colors: {
+                        ciYellow: { light: '#FCD34D', DEFAULT: '#FBB017', deep: '#F59E0B' },
+                        ciCream: { DEFAULT: '#FFFBEB', soft: '#FEF3C7', border: '#FDE68A' },
+                        ciBrown: { DEFAULT: '#4A2E1B', medium: '#78350F', light: '#92400E' }
+                    }
+                }
+            }
+        }
+    </script>
+    <link href="https://fonts.googleapis.com/css2?family=Prompt:wght@300;400;500;600;700&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    <style>
+        body { 
+            font-family: 'Prompt', sans-serif; 
+            min-height: 100vh;
+            background-color: #FBB017;
+        }
+        .card-with-bg {
+            position: relative;
+            overflow: hidden;
+        }
+        .card-with-bg::before {
+            content: "";
+            position: absolute;
+            top: 0; left: 0; width: 100%; height: 100%;
+            background-image: url('bg-ratchada.jpg');
+            background-size: cover;
+            background-position: center;
+            opacity: 0.35;
+            pointer-events: none;
+            z-index: 0;
+        }
+        .card-content {
+            position: relative;
+            z-index: 10;
+        }
+        ::-webkit-scrollbar { width: 6px; height: 6px; }
+        ::-webkit-scrollbar-track { background: rgba(254, 243, 199, 0.5); }
+        ::-webkit-scrollbar-thumb { background: #92400E; border-radius: 4px; }
+    </style>
+</head>
+<body class="text-ciBrown pb-12">
+    <!-- Header -->
+    <header class="bg-ciYellow px-4 py-3 border-b-2 border-ciBrown/10 sticky top-0 z-40 shadow-sm">
+        <div class="max-w-md mx-auto flex items-center justify-between gap-2">
+            <div class="flex items-center gap-2 min-w-0">
+                <div class="flex -space-x-2 overflow-hidden shrink-0">
+                    <div class="h-10 w-10 rounded-full ring-2 ring-ciCream bg-ciBrown flex items-center justify-center text-ciYellow shadow overflow-hidden" title="หมีพิกเซล">
+                        <span class="text-lg font-mono font-bold text-amber-300">🐻</span>
+                    </div>
+                    <div class="h-10 w-10 rounded-full ring-2 ring-ciCream bg-ciBrown flex items-center justify-center text-ciYellow shadow overflow-hidden" title="เสือพิกเซล">
+                        <span class="text-lg font-mono font-bold text-amber-300">🐯</span>
+                    </div>
+                </div>
+                <div class="truncate">
+                    <h1 class="text-sm font-bold text-ciBrown leading-tight truncate">กล้วยทอดรัชดา & เกี๊ยวรัชดา</h1>
+                    <p class="text-[10px] text-ciBrown/80 font-medium truncate">ระบบตอกบัตรและสรุปเวลาทำงานพนักงาน</p>
+                </div>
+            </div>
+            <div class="flex items-center gap-1.5 shrink-0">
+                <button onclick="manualSaveData()" class="bg-emerald-600 hover:bg-emerald-700 text-white text-[11px] font-bold px-2.5 py-1.5 rounded-full shadow transition flex items-center gap-1" title="บันทึกข้อมูลปัจจุบันลงเซิร์ฟเวอร์">
+                    <i class="fa-solid fa-cloud-arrow-up"></i> บันทึกข้อมูล
+                </button>
+                <button id="header-logout-btn" onclick="logoutAdmin()" class="hidden bg-rose-600 hover:bg-rose-700 text-white text-[11px] font-bold px-2.5 py-1.5 rounded-full shadow transition flex items-center gap-1" title="ออกจากระบบแอดมิน">
+                    <i class="fa-solid fa-right-from-bracket"></i> ออก
+                </button>
+            </div>
+        </div>
+
+        <!-- Navigation Tabs -->
+        <div class="max-w-md mx-auto grid grid-cols-3 gap-1.5 mt-3 bg-ciBrown/10 p-1 rounded-2xl">
+            <button onclick="switchTab('punch')" id="tab-punch" class="py-2 rounded-xl text-xs font-bold bg-ciBrown text-ciCream shadow flex items-center justify-center gap-1.5 transition">
+                <i class="fa-solid fa-fingerprint"></i> ตอกบัตร
+            </button>
+            <button onclick="switchTab('summary')" id="tab-summary" class="py-2 rounded-xl text-xs font-bold text-ciBrown/80 hover:bg-ciBrown/5 flex items-center justify-center gap-1.5 transition">
+                <i class="fa-solid fa-calendar-days"></i> สรุปรายเดือน
+            </button>
+            <button onclick="handleAdminTabClick()" id="tab-admin-btn" class="py-2 rounded-xl text-xs font-bold text-ciBrown/80 hover:bg-ciBrown/5 flex items-center justify-center gap-1.5 transition">
+                <i class="fa-solid fa-shield-halved" id="admin-icon"></i> <span id="admin-btn-text">แอดมิน</span>
+            </button>
+        </div>
+    </header>
+
+    <!-- Admin Banner with Dedicated Logout Button -->
+    <div id="admin-banner" class="hidden bg-ciBrown text-ciCream px-4 py-2 text-xs font-medium">
+        <div class="max-w-md mx-auto flex items-center justify-between gap-2">
+            <span class="flex items-center gap-1.5 truncate">
+                <i class="fa-solid fa-shield-halved text-ciYellow shrink-0"></i>
+                <span class="truncate">ADMIN MODE เปิดใช้งานแล้ว</span>
+            </span>
+            <button onclick="logoutAdmin()" class="bg-rose-500 hover:bg-rose-600 text-white px-2.5 py-1 rounded-lg text-[11px] font-bold transition shrink-0 flex items-center gap-1">
+                <i class="fa-solid fa-right-from-bracket"></i> ออกจากระบบแอดมิน
+            </button>
+        </div>
+    </div>
+
+    <main class="max-w-md mx-auto px-4 mt-4 space-y-4">
+        <!-- TAB: PUNCH -->
+        <section id="section-punch" class="space-y-4">
+            <!-- Clock Card -->
+            <div class="bg-ciBrown text-ciCream rounded-3xl p-5 shadow-lg text-center relative overflow-hidden">
+                <div class="absolute -right-6 -bottom-6 opacity-10 text-8xl"><i class="fa-solid fa-clock"></i></div>
+                <p id="current-date-str" class="text-xs font-medium text-ciCream/80 mb-1">กำลังโหลดวันที่...</p>
+                <div id="current-time-str" class="text-4xl sm:text-5xl font-bold font-mono my-2 text-ciYellow tracking-wider">00:00:00</div>
+                <div class="inline-block bg-ciCream/10 border border-ciCream/20 rounded-full px-3 py-1 text-[11px] font-medium text-ciCream">
+                    <i class="fa-solid fa-store text-ciYellow"></i> รัชดาฟู้ดส์ (Ratchada Foods)
+                </div>
+            </div>
+
+            <!-- Form Card -->
+            <div class="card-with-bg bg-ciCream/90 border-2 border-ciCream-border rounded-3xl p-5 shadow-md space-y-4">
+                <div class="card-content space-y-4">
+                    <!-- 1. เลือกพนักงาน -->
+                    <div>
+                        <label class="block text-xs font-bold text-ciBrown mb-1.5 flex items-center gap-1.5">
+                            <span class="h-5 w-5 rounded-full bg-ciBrown text-ciCream inline-flex items-center justify-center text-[10px]">1</span> เลือกชื่อ / ผู้ใช้งาน
+                        </label>
+                        <select id="emp-select" class="w-full bg-white border border-ciCream-border rounded-2xl px-4 py-3 text-sm font-semibold text-ciBrown shadow-sm focus:outline-none focus:ring-2 focus:ring-ciYellow">
+                            <option value="">-- เลือกชื่อของคุณ --</option>
+                        </select>
+                        <div class="flex gap-2 mt-2">
+                            <button onclick="openAddEmployeeModal()" class="w-full bg-ciBrown/10 hover:bg-ciBrown/20 text-ciBrown py-2.5 rounded-xl text-xs font-bold transition flex items-center justify-center gap-1">
+                                <i class="fa-solid fa-user-plus"></i> เพิ่มชื่อพนักงานใหม่
+                            </button>
+                        </div>
+                    </div>
+
+                    <!-- 2. เลือกสาขาร้าน -->
+                    <div>
+                        <label class="block text-xs font-bold text-ciBrown mb-1.5 flex items-center gap-1.5">
+                            <span class="h-5 w-5 rounded-full bg-ciBrown text-ciCream inline-flex items-center justify-center text-[10px]">2</span> เลือกร้านที่ปฏิบัติงานวันนี้
+                        </label>
+                        <div class="space-y-2">
+                            <label class="flex items-center justify-between p-3.5 rounded-2xl border-2 border-ciCream-border bg-white cursor-pointer has-[:checked]:border-ciYellow has-[:checked]:bg-ciYellow/10 shadow-sm transition">
+                                <div class="flex items-center gap-2.5">
+                                    <span class="h-8 w-8 rounded-xl bg-ciYellow/20 text-ciBrown flex items-center justify-center"><i class="fa-solid fa-store"></i></span>
+                                    <span class="text-sm font-bold text-ciBrown">กล้วยทอดรัชดา</span>
+                                </div>
+                                <input type="radio" name="work-branch" value="กล้วยทอดรัชดา" class="accent-ciYellow h-4 w-4" checked>
+                            </label>
+                            <label class="flex items-center justify-between p-3.5 rounded-2xl border-2 border-ciCream-border bg-white cursor-pointer has-[:checked]:border-ciYellow has-[:checked]:bg-ciYellow/10 shadow-sm transition">
+                                <div class="flex items-center gap-2.5">
+                                    <span class="h-8 w-8 rounded-xl bg-ciYellow/20 text-ciBrown flex items-center justify-center"><i class="fa-solid fa-utensils"></i></span>
+                                    <span class="text-sm font-bold text-ciBrown">เกี๊ยวรัชดา</span>
+                                </div>
+                                <input type="radio" name="work-branch" value="เกี๊ยวรัชดา" class="accent-ciYellow h-4 w-4">
+                            </label>
+                            <label class="flex items-center justify-between p-3.5 rounded-2xl border-2 border-ciCream-border bg-white cursor-pointer has-[:checked]:border-ciYellow has-[:checked]:bg-ciYellow/10 shadow-sm transition">
+                                <div class="flex items-center gap-2.5">
+                                    <span class="h-8 w-8 rounded-xl bg-ciYellow/20 text-ciBrown flex items-center justify-center"><i class="fa-solid fa-shop"></i></span>
+                                    <span class="text-sm font-bold text-ciBrown">ควบ 2 ร้าน</span>
+                                </div>
+                                <input type="radio" name="work-branch" value="ควบ 2 ร้าน" class="accent-ciYellow h-4 w-4">
+                            </label>
+                        </div>
+                    </div>
+
+                    <!-- Submit Button -->
+                    <div class="pt-2">
+                        <button onclick="handlePunch('เข้างาน')" class="w-full py-4 rounded-2xl font-bold text-sm bg-ciYellow hover:bg-ciYellow-deep text-ciBrown shadow-lg transition flex items-center justify-center gap-2">
+                            <i class="fa-solid fa-circle-check text-base"></i> บันทึกเข้างาน
+                        </button>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Today Logs Card -->
+            <div class="bg-ciCream border-2 border-ciCream-border rounded-3xl p-5 shadow-md">
+                <div class="flex items-center justify-between mb-3">
+                    <h2 class="text-sm font-bold text-ciBrown flex items-center gap-1.5"><i class="fa-solid fa-clipboard-list"></i> ประวัติการตอกบัตรวันนี้</h2>
+                    <span id="today-count-badge" class="bg-ciYellow text-ciBrown text-[11px] font-bold px-2.5 py-0.5 rounded-full shadow-sm">0 รายการ</span>
+                </div>
+                <div id="today-logs-container" class="space-y-2 max-h-60 overflow-y-auto">
+                    <div class="text-center py-6 text-ciBrown/50 text-xs">ยังไม่มีประวัติการตอกบัตรในวันนี้</div>
+                </div>
+            </div>
+        </section>
+
+        <!-- TAB: SUMMARY -->
+        <section id="section-summary" class="hidden space-y-4">
+            <div class="bg-ciCream border-2 border-ciCream-border rounded-3xl p-5 shadow-md space-y-3">
+                <h2 class="text-sm font-bold text-ciBrown flex items-center gap-1.5"><i class="fa-solid fa-calendar-check"></i> สรุปยอดวันทำงานและรายได้พนักงาน</h2>
+                <div id="summary-content" class="space-y-3"><div class="text-center py-10 text-ciBrown/60 text-xs">กำลังโหลดข้อมูล...</div></div>
+            </div>
+        </section>
+
+        <!-- TAB: ADMIN PANEL -->
+        <section id="section-admin-panel" class="hidden space-y-4">
+            <div class="bg-ciCream border-2 border-ciCream-border rounded-3xl p-5 shadow-md space-y-5">
+                <div>
+                    <h2 class="text-sm font-bold text-ciBrown mb-1 flex items-center gap-1.5"><i class="fa-solid fa-sliders"></i> จัดการรายชื่อ, เพิ่มวันทำงาน และเรทค่าจ้าง</h2>
+                    <p class="text-[11px] text-ciBrown/70 mb-3">กดปุ่ม "เพิ่มวันทำงาน" เพื่อระบุวันเดือนปีที่มาทำงานจริง หรือปรับแก้เรทค่าจ้างต่อวัน</p>
+                    <div id="admin-employee-list" class="divide-y border border-ciCream-border rounded-2xl bg-white overflow-hidden shadow-sm"></div>
+                </div>
+                <hr class="border-ciCream-border">
+                <div>
+                    <h2 class="text-sm font-bold text-ciBrown mb-1 flex items-center gap-1.5"><i class="fa-solid fa-pen-to-square"></i> แก้ไขสาขาร้านของประวัติการทำงาน</h2>
+                    <p class="text-[11px] text-ciBrown/70 mb-3">แอดมินสามารถเปลี่ยนสาขาร้านของรายการบันทึกเวลาได้</p>
+                    <div id="admin-records-list" class="divide-y border border-ciCream-border rounded-2xl bg-white overflow-hidden max-h-80 overflow-y-auto shadow-sm"></div>
+                </div>
+                <hr class="border-ciCream-border">
+                <button onclick="logoutAdmin()" class="w-full py-3 rounded-2xl bg-rose-600 hover:bg-rose-700 text-white text-xs font-bold shadow transition flex items-center justify-center gap-2">
+                    <i class="fa-solid fa-right-from-bracket"></i> ออกจากระบบแอดมิน
+                </button>
+            </div>
+        </section>
+    </main>
+
+    <!-- Modals: ADMIN LOGIN -->
+    <div id="modal-admin-login" class="fixed inset-0 bg-black/60 z-50 flex items-center justify-center p-4 hidden">
+        <div class="bg-ciCream rounded-3xl max-w-sm w-full p-6 shadow-2xl space-y-3 border-2 border-ciCream-border">
+            <h3 class="text-base font-bold text-ciBrown text-center">เข้าสู่ระบบแอดมิน</h3>
+            <div>
+                <label class="block text-xs font-bold text-ciBrown/80 mb-1">ชื่อผู้ใช้งาน (Username)</label>
+                <input type="text" id="login-user" class="w-full bg-white border border-ciCream-border rounded-xl px-3.5 py-2.5 text-sm font-medium focus:outline-none focus:ring-2 focus:ring-ciYellow shadow-sm">
+            </div>
+            <div>
+                <label class="block text-xs font-bold text-ciBrown/80 mb-1">รหัสผ่าน (Password)</label>
+                <input type="password" id="login-pass" class="w-full bg-white border border-ciCream-border rounded-xl px-3.5 py-2.5 text-sm font-medium focus:outline-none focus:ring-2 focus:ring-ciYellow shadow-sm">
+            </div>
+            <div class="flex gap-2 pt-2">
+                <button onclick="closeAdminLoginModal()" class="flex-1 bg-white py-3 rounded-xl border border-ciCream-border font-bold text-xs shadow-sm">ยกเลิก</button>
+                <button onclick="submitAdminLogin()" class="flex-1 bg-ciBrown text-ciCream py-3 rounded-xl font-bold text-xs shadow">เข้าสู่ระบบ</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- Modals: ADD EMPLOYEE -->
+    <div id="modal-add-emp" class="fixed inset-0 bg-black/60 z-50 flex items-center justify-center p-4 hidden">
+        <div class="bg-ciCream rounded-3xl max-w-sm w-full p-6 shadow-2xl space-y-3 border-2 border-ciCream-border">
+            <h3 class="text-base font-bold text-ciBrown text-center">เพิ่มพนักงานใหม่</h3>
+            <input type="text" id="new-emp-name" placeholder="ระบุชื่อพนักงาน" class="w-full bg-white border border-ciCream-border rounded-xl px-3.5 py-2.5 text-sm font-medium shadow-sm focus:outline-none focus:ring-2 focus:ring-ciYellow">
+            <div class="flex gap-2">
+                <button onclick="closeAddEmployeeModal()" class="flex-1 bg-white py-3 rounded-xl border border-ciCream-border text-xs font-bold shadow-sm">ยกเลิก</button>
+                <button onclick="saveNewEmployee()" class="flex-1 bg-ciBrown text-ciCream py-3 rounded-xl text-xs font-bold shadow">บันทึก</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- Modals: ADD WORK DATE (เพิ่มวันทำงานพร้อมเลือกวันเดือนปี) -->
+    <div id="modal-add-work-date" class="fixed inset-0 bg-black/60 z-50 flex items-center justify-center p-4 hidden">
+        <div class="bg-ciCream rounded-3xl max-w-sm w-full p-6 shadow-2xl space-y-3 border-2 border-ciCream-border">
+            <h3 class="text-base font-bold text-ciBrown text-center">เพิ่มวันทำงานให้ <span id="work-date-emp-label" class="text-ciYellow-deep"></span></h3>
+            <div>
+                <label class="block text-xs font-bold text-ciBrown/80 mb-1">เลือกวัน / เดือน / ปี ที่มาทำงาน</label>
+                <input type="date" id="work-date-input" class="w-full bg-white border border-ciCream-border rounded-xl px-3.5 py-2.5 text-sm font-medium shadow-sm focus:outline-none focus:ring-2 focus:ring-ciYellow">
+            </div>
+            <div>
+                <label class="block text-xs font-bold text-ciBrown/80 mb-1">ร้านที่ปฏิบัติงาน</label>
+                <select id="work-date-branch" class="w-full bg-white border border-ciCream-border rounded-xl px-3.5 py-2.5 text-sm font-medium shadow-sm focus:outline-none focus:ring-2 focus:ring-ciYellow">
+                    <option value="กล้วยทอดรัชดา">กล้วยทอดรัชดา</option>
+                    <option value="เกี๊ยวรัชดา">เกี๊ยวรัชดา</option>
+                    <option value="ควบ 2 ร้าน">ควบ 2 ร้าน</option>
+                </select>
+            </div>
+            <div class="flex gap-2 pt-2">
+                <button onclick="closeAddWorkDateModal()" class="flex-1 bg-white py-3 rounded-xl border border-ciCream-border text-xs font-bold shadow-sm">ยกเลิก</button>
+                <button onclick="confirmAddWorkDate()" class="flex-1 bg-emerald-600 hover:bg-emerald-700 text-white py-3 rounded-xl text-xs font-bold shadow">ยืนยันเพิ่มวัน</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- Modals: PAYOUT (บันทึกจ่ายเงินแล้ว - เฉพาะแอดมิน) -->
+    <div id="modal-payout" class="fixed inset-0 bg-black/60 z-50 flex items-center justify-center p-4 hidden">
+        <div class="bg-ciCream rounded-3xl max-w-sm w-full p-6 shadow-2xl space-y-3 border-2 border-ciCream-border">
+            <h3 class="text-base font-bold text-ciBrown text-center">บันทึกการจ่ายเงิน — <span id="payout-emp-label" class="text-emerald-700"></span></h3>
+            <div>
+                <label class="block text-xs font-bold text-ciBrown/80 mb-1">ยอดเงินที่จ่าย (บาท)</label>
+                <input type="number" id="payout-amount-input" step="any" min="0" class="w-full bg-white border border-ciCream-border rounded-xl px-3.5 py-2.5 text-sm font-bold text-emerald-700 shadow-sm focus:outline-none focus:ring-2 focus:ring-ciYellow">
+            </div>
+            <div>
+                <label class="block text-xs font-bold text-ciBrown/80 mb-1">วันที่จ่ายเงิน</label>
+                <input type="date" id="payout-date-input" class="w-full bg-white border border-ciCream-border rounded-xl px-3.5 py-2.5 text-sm font-medium shadow-sm focus:outline-none focus:ring-2 focus:ring-ciYellow">
+            </div>
+            <div class="flex gap-2 pt-2">
+                <button onclick="closePayoutModal()" class="flex-1 bg-white py-3 rounded-xl border border-ciCream-border text-xs font-bold shadow-sm">ยกเลิก</button>
+                <button onclick="confirmPayout()" class="flex-1 bg-emerald-600 hover:bg-emerald-700 text-white py-3 rounded-xl text-xs font-bold shadow">ยืนยันจ่ายเงินแล้ว</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- Firebase SDKs -->
+    <script type="module">
+        import { initializeApp } from "https://www.gstatic.com/firebasejs/10.12.0/firebase-app.js";
+        import { getDatabase, ref, set, onValue } from "https://www.gstatic.com/firebasejs/10.12.0/firebase-database.js";
+
+        const firebaseConfig = {
+            databaseURL: "https://ratchada-foods-db-default-rtdb.asia-southeast1.firebasedatabase.app/"
+        };
+
+        const app = initializeApp(firebaseConfig);
+        const db = getDatabase(app);
+
+        let employees = ["น้องอิงอิง", "น้องแป้ง", "ทีมงาน 1"];
+        let records = [];
+        let manualWorkDates = {};
+        let dailyRates = {};
+        let payouts = {};
+        let isAdmin = false;
+        let currentTab = 'punch';
+        let selectedEmpForAction = null;
+
+        function getTodayLocalStr() {
+            const now = new Date();
+            const y = now.getFullYear();
+            const m = String(now.getMonth() + 1).padStart(2, '0');
+            const d = String(now.getDate()).padStart(2, '0');
+            return `${y}-${m}-${d}`;
+        }
+
+        function formatThaiDateFromStr(dateStr) {
+            if (!dateStr) return '-';
+            const parts = dateStr.split('-');
+            if (parts.length !== 3) return dateStr;
+            const dObj = new Date(Number(parts[0]), Number(parts[1]) - 1, Number(parts[2]));
+            return dObj.toLocaleDateString('th-TH', { year: 'numeric', month: 'short', day: 'numeric' });
+        }
+
+        function getCombinedWorkDaysForEmp(emp) {
+            const empRecs = records.filter(r => r.emp === emp);
+            const recDateSet = new Set(empRecs.map(r => r.dateStr));
+            const extraEntries = manualWorkDates[emp] || [];
+            const extraDateSet = new Set(extraEntries.map(item => item.dateStr));
+            const allUniqueDates = new Set([...recDateSet, ...extraDateSet]);
+
+            return {
+                punchDays: recDateSet.size,
+                manualCount: extraEntries.length,
+                totalDays: allUniqueDates.size,
+                extraEntries
+            };
+        }
+
+        window.addEventListener('DOMContentLoaded', () => {
+            initClock();
+
+            onValue(ref(db, 'ratchada_data'), (snapshot) => {
+                const data = snapshot.val();
+                if (data) {
+                    employees = data.employees || ["น้องอิงอิง", "น้องแป้ง", "ทีมงาน 1"];
+                    records = data.records ? Object.values(data.records) : [];
+                    dailyRates = data.dailyRates || {};
+
+                    if (data.manualWorkDates) {
+                        manualWorkDates = {};
+                        Object.entries(data.manualWorkDates).forEach(([emp, val]) => {
+                            manualWorkDates[emp] = Array.isArray(val) ? val : Object.values(val || {});
+                        });
+                    } else {
+                        manualWorkDates = {};
+                    }
+
+                    if (data.payouts) {
+                        payouts = {};
+                        Object.entries(data.payouts).forEach(([emp, val]) => {
+                            payouts[emp] = Array.isArray(val) ? val : Object.values(val || {});
+                        });
+                    } else {
+                        payouts = {};
+                    }
+                }
+                updateEmployeeUI();
+                renderTodayLogs();
+                renderSummary();
+                renderAdminRecords();
+            });
+        });
+
+        function buildPayload() {
+            let recObj = {};
+            records.forEach(r => { recObj[r.id] = r; });
+            return {
+                employees,
+                records: recObj,
+                manualWorkDates,
+                dailyRates,
+                payouts
+            };
+        }
+
+        window.saveDataToFirebase = function(showSuccessAlert = false) {
+            return set(ref(db, 'ratchada_data'), buildPayload())
+                .then(() => {
+                    if (showSuccessAlert) alert('บันทึกข้อมูลลงฐานข้อมูลกลางสำเร็จ!');
+                })
+                .catch((error) => {
+                    alert('เกิดข้อผิดพลาดในการบันทึก: ' + error.message);
+                });
+        }
+
+        window.manualSaveData = function() {
+            saveDataToFirebase(true);
+        }
+
+        function initClock() {
+            setInterval(() => {
+                const now = new Date();
+                const timeEl = document.getElementById('current-time-str');
+                const dateEl = document.getElementById('current-date-str');
+                if (timeEl) timeEl.innerText = now.toTimeString().split(' ')[0];
+                if (dateEl) dateEl.innerText = now.toLocaleDateString('th-TH', { weekday: 'long', year: 'numeric', month: 'long', day: 'numeric' });
+            }, 1000);
+        }
+
+        window.updateEmployeeUI = function() {
+            const el = document.getElementById('emp-select');
+            if (el) {
+                const currentVal = el.value;
+                el.innerHTML = '<option value="">-- เลือกชื่อของคุณ --</option>';
+                employees.forEach(emp => {
+                    const opt = document.createElement('option');
+                    opt.value = emp;
+                    opt.textContent = emp;
+                    el.appendChild(opt);
+                });
+                el.value = currentVal;
+            }
+
+            const listEl = document.getElementById('admin-employee-list');
+            if (listEl) {
+                listEl.innerHTML = '';
+                employees.forEach(emp => {
+                    if (dailyRates[emp] === undefined) dailyRates[emp] = 300;
+                    const dayInfo = getCombinedWorkDaysForEmp(emp);
+
+                    const extraDatesHtml = dayInfo.extraEntries.length > 0
+                        ? `<div class="flex flex-wrap gap-1.5 mt-1.5">` + dayInfo.extraEntries.map(entry => `
+                            <span class="inline-flex items-center gap-1 bg-amber-100 text-ciBrown border border-amber-300 px-2 py-0.5 rounded-full text-[10px] font-semibold">
+                                <i class="fa-regular fa-calendar"></i> ${formatThaiDateFromStr(entry.dateStr)} (${entry.branch})
+                                <button onclick="deleteManualWorkDate('${emp}', '${entry.id}')" class="text-rose-600 hover:text-rose-800 ml-0.5" title="ลบวันทำงานนี้">
+                                    <i class="fa-solid fa-xmark"></i>
+                                </button>
+                            </span>
+                        `).join('') + `</div>`
+                        : `<p class="text-[10px] text-gray-400 mt-1">ยังไม่มีวันที่เพิ่มเอง</p>`;
+
+                    const div = document.createElement('div');
+                    div.className = "p-3 space-y-2.5";
+                    div.innerHTML = `
+                        <div class="flex items-center justify-between gap-2">
+                            <div>
+                                <span class="text-xs font-bold text-ciBrown">${emp}</span>
+                                <span class="text-[11px] text-gray-500 ml-1.5">(รวม <b>${dayInfo.totalDays}</b> วัน)</span>
+                            </div>
+                            <div class="flex items-center gap-1.5">
+                                <button onclick="openAddWorkDateModal('${emp}')" class="bg-emerald-600 hover:bg-emerald-700 text-white px-2.5 py-1 rounded-lg text-[10px] font-bold shadow-sm transition flex items-center gap-1">
+                                    <i class="fa-solid fa-calendar-plus"></i> เพิ่มวันทำงาน
+                                </button>
+                                <button onclick="deleteEmployee('${emp}')" class="text-red-500 hover:bg-red-50 p-1.5 rounded-lg" title="ลบพนักงาน">
+                                    <i class="fa-solid fa-trash text-xs"></i>
+                                </button>
+                            </div>
+                        </div>
+                        <div class="bg-amber-50/60 border border-amber-200/70 rounded-xl p-2">
+                            <div class="text-[10px] font-bold text-ciBrown/80">วันที่เพิ่มเอง (${dayInfo.extraEntries.length} วัน):</div>
+                            ${extraDatesHtml}
+                        </div>
+                        <div class="flex items-center justify-between bg-gray-50 p-2 rounded-xl text-xs">
+                            <span class="text-gray-600 font-medium">ค่าจ้าง/วัน (บาท):</span>
+                            <input type="number" value="${dailyRates[emp]}" onchange="updateDailyRate('${emp}', this.value)" class="w-24 bg-white border rounded-lg px-2 py-1 text-right font-bold text-ciBrown">
+                        </div>
+                    `;
+                    listEl.appendChild(div);
+                });
+            }
+        }
+
+        window.openAddWorkDateModal = function(emp) {
+            if (!isAdmin) return alert('เฉพาะแอดมินเท่านั้นที่สามารถเพิ่มวันทำงานได้ครับ');
+            selectedEmpForAction = emp;
+            document.getElementById('work-date-emp-label').innerText = emp;
+            document.getElementById('work-date-input').value = getTodayLocalStr();
+            document.getElementById('work-date-branch').value = 'กล้วยทอดรัชดา';
+            document.getElementById('modal-add-work-date').classList.remove('hidden');
+        }
+
+        window.closeAddWorkDateModal = function() {
+            document.getElementById('modal-add-work-date').classList.add('hidden');
+            selectedEmpForAction = null;
+        }
+
+        window.confirmAddWorkDate = function() {
+            if (!isAdmin || !selectedEmpForAction) return;
+            const dateStr = document.getElementById('work-date-input').value;
+            const branch = document.getElementById('work-date-branch').value;
+            if (!dateStr) return alert('กรุณาเลือกวันเดือนปีที่มาทำงานก่อนครับ');
+
+            if (!manualWorkDates[selectedEmpForAction]) {
+                manualWorkDates[selectedEmpForAction] = [];
+            }
+
+            const exists = manualWorkDates[selectedEmpForAction].some(item => item.dateStr === dateStr);
+            if (exists) {
+                return alert(`มีวันทำงานของวันที่ ${formatThaiDateFromStr(dateStr)} ในรายการเพิ่มเองอยู่แล้วครับ`);
+            }
+
+            manualWorkDates[selectedEmpForAction].push({
+                id: 'mwd_' + Date.now(),
+                dateStr,
+                branch
+            });
+            manualWorkDates[selectedEmpForAction].sort((a, b) => a.dateStr.localeCompare(b.dateStr));
+
+            saveDataToFirebase(false);
+            closeAddWorkDateModal();
+        }
+
+        window.deleteManualWorkDate = function(emp, entryId) {
+            if (!isAdmin || !manualWorkDates[emp]) return;
+            manualWorkDates[emp] = manualWorkDates[emp].filter(item => item.id !== entryId);
+            saveDataToFirebase(false);
+        }
+
+        window.handlePunch = function(type) {
+            const empEl = document.getElementById('emp-select');
+            const branchEl = document.querySelector('input[name="work-branch"]:checked');
+            if (!empEl || !empEl.value) return alert('กรุณาเลือกชื่อพนักงานก่อนครับ');
+            const emp = empEl.value;
+            const branch = branchEl ? branchEl.value : 'กล้วยทอดรัชดา';
+
+            const now = new Date();
+            const newRec = {
+                id: 'rec_' + Date.now(),
+                emp,
+                branch,
+                type,
+                timestamp: now.toISOString(),
+                dateStr: getTodayLocalStr()
+            };
+            records.push(newRec);
+            saveDataToFirebase(false);
+            alert(`บันทึกเข้างานสำเร็จสำหรับ ${emp} (${branch})`);
+        }
+
+        window.updateDailyRate = function(emp, rate) {
+            if (!isAdmin) return;
+            const val = parseFloat(rate) || 0;
+            dailyRates[emp] = val;
+            saveDataToFirebase(false);
+        }
+
+        window.renderTodayLogs = function() {
+            const container = document.getElementById('today-logs-container');
+            const badge = document.getElementById('today-count-badge');
+            if (!container) return;
+            const todayStr = getTodayLocalStr();
+            const todayRecs = records.filter(r => r.dateStr === todayStr);
+            if (badge) badge.innerText = `${todayRecs.length} รายการ`;
+            if (todayRecs.length === 0) {
+                container.innerHTML = '<div class="text-center py-6 text-ciBrown/50 text-xs">ยังไม่มีประวัติการตอกบัตรในวันนี้</div>';
+                return;
+            }
+            container.innerHTML = '';
+            todayRecs.forEach(r => {
+                const timeStr = new Date(r.timestamp).toLocaleTimeString('th-TH', { hour: '2-digit', minute: '2-digit' });
+                const div = document.createElement('div');
+                div.className = "bg-white border border-ciCream-border rounded-2xl p-3 flex items-center justify-between shadow-sm text-xs";
+                div.innerHTML = `<div><b>${r.emp}</b> <span class="bg-ciYellow/20 px-2 py-0.5 rounded-full font-semibold text-ciBrown ml-1">${r.branch}</span></div><div class="text-gray-500">${timeStr} น. ${isAdmin ? `<button onclick="deleteRecord('${r.id}')" class="ml-2 text-red-500 font-bold"><i class="fa-solid fa-trash"></i></button>` : ''}</div>`;
+                container.appendChild(div);
+            });
+        }
+
+        window.openPayoutModal = function(emp, suggestedAmount) {
+            if (!isAdmin) {
+                document.getElementById('modal-admin-login').classList.remove('hidden');
+                return;
+            }
+            selectedEmpForAction = emp;
+            document.getElementById('payout-emp-label').innerText = emp;
+            document.getElementById('payout-amount-input').value = Math.max(0, suggestedAmount);
+            document.getElementById('payout-date-input').value = getTodayLocalStr();
+            document.getElementById('modal-payout').classList.remove('hidden');
+        }
+
+        window.closePayoutModal = function() {
+            document.getElementById('modal-payout').classList.add('hidden');
+            selectedEmpForAction = null;
+        }
+
+        window.confirmPayout = function() {
+            if (!isAdmin) {
+                alert('เฉพาะแอดมินเท่านั้นที่สามารถบันทึกการจ่ายเงินได้ครับ');
+                closePayoutModal();
+                return;
+            }
+            if (!selectedEmpForAction) return;
+            const amount = parseFloat(document.getElementById('payout-amount-input').value);
+            const paidDate = document.getElementById('payout-date-input').value;
+            if (isNaN(amount) || amount <= 0) return alert('กรุณาระบุยอดเงินที่จ่ายให้ถูกต้องครับ');
+            if (!paidDate) return alert('กรุณาเลือกวันที่จ่ายเงินครับ');
+
+            if (!payouts[selectedEmpForAction]) {
+                payouts[selectedEmpForAction] = [];
+            }
+
+            payouts[selectedEmpForAction].unshift({
+                id: 'pay_' + Date.now(),
+                amount,
+                paidDate,
+                createdAt: new Date().toISOString()
+            });
+
+            saveDataToFirebase(false);
+            closePayoutModal();
+        }
+
+        window.deletePayout = function(emp, payoutId) {
+            if (!isAdmin || !payouts[emp]) return;
+            payouts[emp] = payouts[emp].filter(p => p.id !== payoutId);
+            saveDataToFirebase(false);
+        }
+
+        window.renderSummary = function() {
+            const container = document.getElementById('summary-content');
+            if (!container) return;
+            container.innerHTML = '';
+
+            employees.forEach(emp => {
+                const empRecs = records.filter(r => r.emp === emp);
+                const dayInfo = getCombinedWorkDaysForEmp(emp);
+                const rate = dailyRates[emp] !== undefined ? dailyRates[emp] : 300;
+                const totalIncome = dayInfo.totalDays * rate;
+
+                const empPayouts = payouts[emp] || [];
+                const totalPaid = empPayouts.reduce((sum, p) => sum + (Number(p.amount) || 0), 0);
+                const remainingBalance = totalIncome - totalPaid;
+
+                let branchCounts = {};
+                empRecs.forEach(r => {
+                    branchCounts[r.branch] = (branchCounts[r.branch] || 0) + 1;
+                });
+                (dayInfo.extraEntries || []).forEach(entry => {
+                    branchCounts[entry.branch] = (branchCounts[entry.branch] || 0) + 1;
+                });
+                let branchStr = Object.entries(branchCounts).map(([b, c]) => `${b}: ${c} ครั้ง`).join(', ') || 'ยังไม่มีข้อมูลร้าน';
+
+                const payoutHistoryHtml = empPayouts.length > 0
+                    ? `<div class="mt-2 pt-2 border-t border-emerald-200/70 space-y-1.5">
+                        <div class="text-[11px] font-bold text-emerald-800 flex items-center justify-between">
+                            <span><i class="fa-solid fa-receipt"></i> ประวัติการจ่ายเงิน (${empPayouts.length} ครั้ง)</span>
+                            <span>จ่ายแล้วรวม ${totalPaid.toLocaleString()} บ.</span>
+                        </div>
+                        ${empPayouts.map(p => `
+                            <div class="flex items-center justify-between bg-white/90 border border-emerald-200 rounded-xl px-2.5 py-1.5 text-[11px]">
+                                <div>
+                                    <span class="font-bold text-emerald-700">${Number(p.amount).toLocaleString()} บาท</span>
+                                    <span class="text-gray-500 ml-1.5">• วันที่จ่าย ${formatThaiDateFromStr(p.paidDate)}</span>
+                                </div>
+                                ${isAdmin ? `<button onclick="deletePayout('${emp}', '${p.id}')" class="text-rose-500 hover:bg-rose-50 px-1.5 py-0.5 rounded" title="ลบรายการจ่ายเงิน"><i class="fa-solid fa-trash"></i></button>` : ''}
+                            </div>
+                        `).join('')}
+                    </div>`
+                    : `<div class="mt-1.5 text-[10px] text-gray-400">ยังไม่เคยบันทึกการจ่ายเงิน</div>`;
+
+                const payoutButtonHtml = isAdmin
+                    ? `<button onclick="openPayoutModal('${emp}', ${remainingBalance > 0 ? remainingBalance : totalIncome})" class="bg-emerald-600 hover:bg-emerald-700 text-white px-3 py-2 rounded-xl text-[11px] font-bold shadow transition flex items-center gap-1 shrink-0">
+                        <i class="fa-solid fa-check-double"></i> จ่ายเงินแล้ว
+                    </button>`
+                    : `<span class="text-[10px] text-gray-400 bg-white/80 border border-gray-200 px-2.5 py-1 rounded-lg shrink-0"><i class="fa-solid fa-lock"></i> เฉพาะแอดมิน</span>`;
+
+                const card = document.createElement('div');
+                card.className = "bg-white border border-ciCream-border rounded-2xl p-3.5 shadow-sm space-y-2 text-xs";
+                card.innerHTML = `
+                    <div class="flex justify-between items-start">
+                        <div>
+                            <b class="text-sm text-ciBrown">${emp}</b>
+                            <p class="text-gray-600 mt-0.5">ตอกบัตร ${dayInfo.punchDays} วัน${dayInfo.manualCount > 0 ? ` + เพิ่มวันเอง ${dayInfo.manualCount} วัน` : ''}</p>
+                            <p class="text-ciYellow-deep font-semibold mt-1"><i class="fa-solid fa-store"></i> ${branchStr}</p>
+                        </div>
+                        <div class="text-right">
+                            <span class="text-base font-bold text-ciYellow-deep">${dayInfo.totalDays} วัน</span>
+                            <span class="text-[10px] text-gray-400 block">รวมวันทำงาน</span>
+                        </div>
+                    </div>
+                    <div class="border-t pt-2.5 bg-amber-50/60 p-2.5 rounded-xl space-y-2">
+                        <div class="flex justify-between items-center gap-2">
+                            <div>
+                                <span class="text-gray-600 font-medium block">รายได้รวม (เรท ${rate} บ./วัน):</span>
+                                <span class="text-sm font-extrabold text-emerald-700">${totalIncome.toLocaleString()} บาท</span>
+                                ${totalPaid > 0 ? `<span class="block text-[10px] font-semibold ${remainingBalance > 0 ? 'text-amber-700' : 'text-emerald-700'}">คงเหลือค้างจ่าย: ${remainingBalance.toLocaleString()} บาท</span>` : ''}
+                            </div>
+                            ${payoutButtonHtml}
+                        </div>
+                        ${payoutHistoryHtml}
+                    </div>
+                `;
+                container.appendChild(card);
+            });
+        }
+
+        window.renderAdminRecords = function() {
+            const listEl = document.getElementById('admin-records-list');
+            if (!listEl) return;
+            if (records.length === 0) {
+                listEl.innerHTML = '<div class="text-center py-6 text-gray-400 text-xs">ยังไม่มีประวัติการทำงานในระบบ</div>';
+                return;
+            }
+            listEl.innerHTML = '';
+            const sorted = [...records].reverse();
+            sorted.forEach(r => {
+                const dateFormatted = new Date(r.timestamp).toLocaleString('th-TH', { dateStyle: 'short', timeStyle: 'short' });
+                const div = document.createElement('div');
+                div.className = "flex items-center justify-between p-2.5 text-xs gap-2";
+                div.innerHTML = `
+                    <div>
+                        <b>${r.emp}</b> <span class="text-gray-400">(${dateFormatted})</span>
+                    </div>
+                    <div class="flex items-center gap-1.5">
+                        <select onchange="updateRecordBranch('${r.id}', this.value)" class="bg-gray-50 border rounded-lg px-2 py-1 font-medium text-ciBrown text-[11px]">
+                            <option value="กล้วยทอดรัชดา" ${r.branch === 'กล้วยทอดรัชดา' ? 'selected' : ''}>กล้วยทอดรัชดา</option>
+                            <option value="เกี๊ยวรัชดา" ${r.branch === 'เกี๊ยวรัชดา' ? 'selected' : ''}>เกี๊ยวรัชดา</option>
+                            <option value="ควบ 2 ร้าน" ${r.branch === 'ควบ 2 ร้าน' ? 'selected' : ''}>ควบ 2 ร้าน</option>
+                        </select>
+                        <button onclick="deleteRecord('${r.id}')" class="text-red-500 hover:bg-red-50 p-1.5 rounded-lg"><i class="fa-solid fa-trash"></i></button>
+                    </div>
+                `;
+                listEl.appendChild(div);
+            });
+        }
+
+        window.updateRecordBranch = function(id, newBranch) {
+            if (!isAdmin) return;
+            const rec = records.find(r => r.id === id);
+            if (rec) {
+                rec.branch = newBranch;
+                saveDataToFirebase(false);
+            }
+        }
+
+        function refreshAdminHeaderUI() {
+            const banner = document.getElementById('admin-banner');
+            const headerLogout = document.getElementById('header-logout-btn');
+            const adminBtn = document.getElementById('tab-admin-btn');
+
+            if (isAdmin) {
+                banner.classList.remove('hidden');
+                headerLogout.classList.remove('hidden');
+                adminBtn.innerHTML = '<i class="fa-solid fa-sliders text-ciYellow" id="admin-icon"></i> <span id="admin-btn-text">จัดการระบบ</span>';
+                adminBtn.className = currentTab === 'admin-panel'
+                    ? "py-2 rounded-xl text-xs font-bold bg-ciBrown text-ciCream shadow flex items-center justify-center gap-1.5 transition"
+                    : "py-2 rounded-xl text-xs font-bold text-ciBrown/80 hover:bg-ciBrown/5 flex items-center justify-center gap-1.5 transition";
+            } else {
+                banner.classList.add('hidden');
+                headerLogout.classList.add('hidden');
+                adminBtn.innerHTML = '<i class="fa-solid fa-shield-halved" id="admin-icon"></i> <span id="admin-btn-text">แอดมิน</span>';
+                adminBtn.className = "py-2 rounded-xl text-xs font-bold text-ciBrown/80 hover:bg-ciBrown/5 flex items-center justify-center gap-1.5 transition";
+            }
+        }
+
+        window.switchTab = function(tab) {
+            if (tab === 'admin-panel' && !isAdmin) {
+                document.getElementById('modal-admin-login').classList.remove('hidden');
+                return;
+            }
+            currentTab = tab;
+            document.getElementById('section-punch').classList.add('hidden');
+            document.getElementById('section-summary').classList.add('hidden');
+            document.getElementById('section-admin-panel').classList.add('hidden');
+
+            document.getElementById('tab-punch').className = "py-2 rounded-xl text-xs font-bold text-ciBrown/80 hover:bg-ciBrown/5 flex items-center justify-center gap-1.5 transition";
+            document.getElementById('tab-summary').className = "py-2 rounded-xl text-xs font-bold text-ciBrown/80 hover:bg-ciBrown/5 flex items-center justify-center gap-1.5 transition";
+
+            if (tab === 'punch') {
+                document.getElementById('section-punch').classList.remove('hidden');
+                document.getElementById('tab-punch').className = "py-2 rounded-xl text-xs font-bold bg-ciBrown text-ciCream shadow flex items-center justify-center gap-1.5 transition";
+            }
+            if (tab === 'summary') {
+                document.getElementById('section-summary').classList.remove('hidden');
+                document.getElementById('tab-summary').className = "py-2 rounded-xl text-xs font-bold bg-ciBrown text-ciCream shadow flex items-center justify-center gap-1.5 transition";
+                renderSummary();
+            }
+            if (tab === 'admin-panel' && isAdmin) {
+                document.getElementById('section-admin-panel').classList.remove('hidden');
+                updateEmployeeUI();
+                renderAdminRecords();
+            }
+            refreshAdminHeaderUI();
+        }
+
+        window.handleAdminTabClick = function() {
+            if (isAdmin) {
+                switchTab('admin-panel');
+            } else {
+                document.getElementById('modal-admin-login').classList.remove('hidden');
+            }
+        }
+
+        window.logoutAdmin = function() {
+            if (!isAdmin) return;
+            isAdmin = false;
+            refreshAdminHeaderUI();
+            switchTab('punch');
+            renderTodayLogs();
+            renderSummary();
+            alert('ออกจากระบบแอดมินแล้วครับ');
+        }
+
+        window.closeAdminLoginModal = function() {
+            document.getElementById('modal-admin-login').classList.add('hidden');
+        }
+
+        window.submitAdminLogin = function() {
+            const u = document.getElementById('login-user').value.trim();
+            const p = document.getElementById('login-pass').value.trim();
+            if (u === 'waffenkang' && p === '066692019') {
+                isAdmin = true;
+                document.getElementById('login-user').value = '';
+                document.getElementById('login-pass').value = '';
+                closeAdminLoginModal();
+                switchTab('admin-panel');
+                renderTodayLogs();
+                renderSummary();
+                alert('เข้าสู่ระบบแอดมินสำเร็จ!');
+            } else {
+                alert('ชื่อผู้ใช้งานหรือรหัสผ่านไม่ถูกต้อง');
+            }
+        }
+
+        window.openAddEmployeeModal = function() {
+            document.getElementById('modal-add-emp').classList.remove('hidden');
+        }
+
+        window.closeAddEmployeeModal = function() {
+            document.getElementById('modal-add-emp').classList.add('hidden');
+        }
+
+        window.saveNewEmployee = function() {
+            const nameEl = document.getElementById('new-emp-name');
+            if (!nameEl) return;
+            const name = nameEl.value.trim();
+            if (!name) return;
+            if (!employees.includes(name)) {
+                employees.push(name);
+                saveDataToFirebase(false);
+            }
+            closeAddEmployeeModal();
+            nameEl.value = '';
+        }
+
+        window.deleteEmployee = function(name) {
+            if (!isAdmin) return;
+            employees = employees.filter(e => e !== name);
+            saveDataToFirebase(false);
+        }
+
+        window.deleteRecord = function(id) {
+            if (!isAdmin) return;
+            records = records.filter(r => r.id !== id);
+            saveDataToFirebase(false);
+        }
+    </script>
+</body>
+</html>
