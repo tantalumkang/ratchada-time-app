@@ -218,6 +218,27 @@
         </section>
     </main>
 
+    <!-- Modals: CONFIRM DELETE (กล่องข้อความยืนยันก่อนลบข้อมูล) -->
+    <div id="modal-confirm-delete" class="fixed inset-0 bg-black/60 z-50 flex items-center justify-center p-4 hidden">
+        <div class="bg-ciCream rounded-3xl max-w-sm w-full p-6 shadow-2xl space-y-4 border-2 border-rose-200">
+            <div class="flex flex-col items-center text-center space-y-2">
+                <div class="h-12 w-12 rounded-full bg-rose-100 text-rose-600 flex items-center justify-center text-xl">
+                    <i class="fa-solid fa-trash-can"></i>
+                </div>
+                <h3 id="confirm-delete-title" class="text-base font-bold text-ciBrown">ยืนยันการลบข้อมูล</h3>
+                <p id="confirm-delete-desc" class="text-xs text-ciBrown/80 leading-relaxed bg-white border border-rose-100 rounded-2xl p-3 w-full"></p>
+            </div>
+            <div class="flex gap-2 pt-1">
+                <button onclick="closeDeleteConfirmModal()" class="flex-1 bg-white hover:bg-gray-50 text-ciBrown py-3 rounded-xl border border-ciCream-border text-xs font-bold shadow-sm transition">
+                    ยกเลิก
+                </button>
+                <button id="confirm-delete-btn" onclick="executeConfirmedDelete()" class="flex-1 bg-rose-600 hover:bg-rose-700 text-white py-3 rounded-xl text-xs font-bold shadow transition flex items-center justify-center gap-1.5">
+                    <i class="fa-solid fa-trash"></i> ยืนยันลบข้อมูล
+                </button>
+            </div>
+        </div>
+    </div>
+
     <!-- Modals: ADMIN LOGIN -->
     <div id="modal-admin-login" class="fixed inset-0 bg-black/60 z-50 flex items-center justify-center p-4 hidden">
         <div class="bg-ciCream rounded-3xl max-w-sm w-full p-6 shadow-2xl space-y-3 border-2 border-ciCream-border">
@@ -249,7 +270,7 @@
         </div>
     </div>
 
-    <!-- Modals: ADD WORK DATE (เพิ่มวันทำงานพร้อมเลือกวันเดือนปี) -->
+    <!-- Modals: ADD WORK DATE -->
     <div id="modal-add-work-date" class="fixed inset-0 bg-black/60 z-50 flex items-center justify-center p-4 hidden">
         <div class="bg-ciCream rounded-3xl max-w-sm w-full p-6 shadow-2xl space-y-3 border-2 border-ciCream-border">
             <h3 class="text-base font-bold text-ciBrown text-center">เพิ่มวันทำงานให้ <span id="work-date-emp-label" class="text-ciYellow-deep"></span></h3>
@@ -272,7 +293,7 @@
         </div>
     </div>
 
-    <!-- Modals: PAYOUT (บันทึกจ่ายเงินแล้ว - เฉพาะแอดมิน) -->
+    <!-- Modals: PAYOUT -->
     <div id="modal-payout" class="fixed inset-0 bg-black/60 z-50 flex items-center justify-center p-4 hidden">
         <div class="bg-ciCream rounded-3xl max-w-sm w-full p-6 shadow-2xl space-y-3 border-2 border-ciCream-border">
             <h3 class="text-base font-bold text-ciBrown text-center">บันทึกการจ่ายเงิน — <span id="payout-emp-label" class="text-emerald-700"></span></h3>
@@ -311,6 +332,7 @@
         let isAdmin = false;
         let currentTab = 'punch';
         let selectedEmpForAction = null;
+        let pendingDeleteAction = null;
 
         function getTodayLocalStr() {
             const now = new Date();
@@ -341,6 +363,29 @@
                 totalDays: allUniqueDates.size,
                 extraEntries
             };
+        }
+
+        window.openDeleteConfirmModal = function(title, description, actionFn) {
+            if (!isAdmin) {
+                alert('เฉพาะแอดมินเท่านั้นที่สามารถลบข้อมูลได้ครับ');
+                return;
+            }
+            pendingDeleteAction = actionFn;
+            document.getElementById('confirm-delete-title').innerText = title;
+            document.getElementById('confirm-delete-desc').innerHTML = description;
+            document.getElementById('modal-confirm-delete').classList.remove('hidden');
+        }
+
+        window.closeDeleteConfirmModal = function() {
+            pendingDeleteAction = null;
+            document.getElementById('modal-confirm-delete').classList.add('hidden');
+        }
+
+        window.executeConfirmedDelete = function() {
+            if (typeof pendingDeleteAction === 'function') {
+                pendingDeleteAction();
+            }
+            closeDeleteConfirmModal();
         }
 
         window.addEventListener('DOMContentLoaded', () => {
@@ -439,8 +484,8 @@
                         ? `<div class="flex flex-wrap gap-1.5 mt-1.5">` + dayInfo.extraEntries.map(entry => `
                             <span class="inline-flex items-center gap-1 bg-amber-100 text-ciBrown border border-amber-300 px-2 py-0.5 rounded-full text-[10px] font-semibold">
                                 <i class="fa-regular fa-calendar"></i> ${formatThaiDateFromStr(entry.dateStr)} (${entry.branch})
-                                <button onclick="deleteManualWorkDate('${emp}', '${entry.id}')" class="text-rose-600 hover:text-rose-800 ml-0.5" title="ลบวันทำงานนี้">
-                                    <i class="fa-solid fa-xmark"></i>
+                                <button onclick="deleteManualWorkDate('${emp}', '${entry.id}', '${entry.dateStr}', '${entry.branch}')" class="text-rose-600 hover:text-rose-800 ml-0.5" title="ลบวันทำงานนี้">
+                                    <i class="fa-solid fa-trash"></i>
                                 </button>
                             </span>
                         `).join('') + `</div>`
@@ -458,7 +503,7 @@
                                 <button onclick="openAddWorkDateModal('${emp}')" class="bg-emerald-600 hover:bg-emerald-700 text-white px-2.5 py-1 rounded-lg text-[10px] font-bold shadow-sm transition flex items-center gap-1">
                                     <i class="fa-solid fa-calendar-plus"></i> เพิ่มวันทำงาน
                                 </button>
-                                <button onclick="deleteEmployee('${emp}')" class="text-red-500 hover:bg-red-50 p-1.5 rounded-lg" title="ลบพนักงาน">
+                                <button onclick="deleteEmployee('${emp}')" class="text-rose-600 hover:bg-rose-50 p-1.5 rounded-lg" title="ลบพนักงาน">
                                     <i class="fa-solid fa-trash text-xs"></i>
                                 </button>
                             </div>
@@ -517,10 +562,13 @@
             closeAddWorkDateModal();
         }
 
-        window.deleteManualWorkDate = function(emp, entryId) {
-            if (!isAdmin || !manualWorkDates[emp]) return;
-            manualWorkDates[emp] = manualWorkDates[emp].filter(item => item.id !== entryId);
-            saveDataToFirebase(false);
+        window.deleteManualWorkDate = function(emp, entryId, dateStr = '', branch = '') {
+            const desc = `ต้องการลบวันทำงานที่เพิ่มเองของ <b>${emp}</b><br>วันที่ ${formatThaiDateFromStr(dateStr)} (${branch}) ใช่หรือไม่?`;
+            openDeleteConfirmModal('ยืนยันการลบวันทำงาน', desc, () => {
+                if (!manualWorkDates[emp]) return;
+                manualWorkDates[emp] = manualWorkDates[emp].filter(item => item.id !== entryId);
+                saveDataToFirebase(false);
+            });
         }
 
         window.handlePunch = function(type) {
@@ -567,7 +615,7 @@
                 const timeStr = new Date(r.timestamp).toLocaleTimeString('th-TH', { hour: '2-digit', minute: '2-digit' });
                 const div = document.createElement('div');
                 div.className = "bg-white border border-ciCream-border rounded-2xl p-3 flex items-center justify-between shadow-sm text-xs";
-                div.innerHTML = `<div><b>${r.emp}</b> <span class="bg-ciYellow/20 px-2 py-0.5 rounded-full font-semibold text-ciBrown ml-1">${r.branch}</span></div><div class="text-gray-500">${timeStr} น. ${isAdmin ? `<button onclick="deleteRecord('${r.id}')" class="ml-2 text-red-500 font-bold"><i class="fa-solid fa-trash"></i></button>` : ''}</div>`;
+                div.innerHTML = `<div><b>${r.emp}</b> <span class="bg-ciYellow/20 px-2 py-0.5 rounded-full font-semibold text-ciBrown ml-1">${r.branch}</span></div><div class="text-gray-500">${timeStr} น. ${isAdmin ? `<button onclick="deleteRecord('${r.id}')" class="ml-2 text-rose-600 hover:bg-rose-50 p-1 rounded-lg font-bold" title="ลบประวัติการตอกบัตร"><i class="fa-solid fa-trash"></i></button>` : ''}</div>`;
                 container.appendChild(div);
             });
         }
@@ -616,10 +664,13 @@
             closePayoutModal();
         }
 
-        window.deletePayout = function(emp, payoutId) {
-            if (!isAdmin || !payouts[emp]) return;
-            payouts[emp] = payouts[emp].filter(p => p.id !== payoutId);
-            saveDataToFirebase(false);
+        window.deletePayout = function(emp, payoutId, amount = 0, paidDate = '') {
+            const desc = `ต้องการลบประวัติการจ่ายเงินของ <b>${emp}</b><br>ยอด ${Number(amount).toLocaleString()} บาท (วันที่ ${formatThaiDateFromStr(paidDate)}) ใช่หรือไม่?`;
+            openDeleteConfirmModal('ยืนยันการลบรายการจ่ายเงิน', desc, () => {
+                if (!payouts[emp]) return;
+                payouts[emp] = payouts[emp].filter(p => p.id !== payoutId);
+                saveDataToFirebase(false);
+            });
         }
 
         window.renderSummary = function() {
@@ -658,7 +709,7 @@
                                     <span class="font-bold text-emerald-700">${Number(p.amount).toLocaleString()} บาท</span>
                                     <span class="text-gray-500 ml-1.5">• วันที่จ่าย ${formatThaiDateFromStr(p.paidDate)}</span>
                                 </div>
-                                ${isAdmin ? `<button onclick="deletePayout('${emp}', '${p.id}')" class="text-rose-500 hover:bg-rose-50 px-1.5 py-0.5 rounded" title="ลบรายการจ่ายเงิน"><i class="fa-solid fa-trash"></i></button>` : ''}
+                                ${isAdmin ? `<button onclick="deletePayout('${emp}', '${p.id}', ${Number(p.amount) || 0}, '${p.paidDate}')" class="text-rose-600 hover:bg-rose-50 px-1.5 py-0.5 rounded" title="ลบรายการจ่ายเงิน"><i class="fa-solid fa-trash"></i></button>` : ''}
                             </div>
                         `).join('')}
                     </div>`
@@ -723,7 +774,7 @@
                             <option value="เกี๊ยวรัชดา" ${r.branch === 'เกี๊ยวรัชดา' ? 'selected' : ''}>เกี๊ยวรัชดา</option>
                             <option value="ควบ 2 ร้าน" ${r.branch === 'ควบ 2 ร้าน' ? 'selected' : ''}>ควบ 2 ร้าน</option>
                         </select>
-                        <button onclick="deleteRecord('${r.id}')" class="text-red-500 hover:bg-red-50 p-1.5 rounded-lg"><i class="fa-solid fa-trash"></i></button>
+                        <button onclick="deleteRecord('${r.id}')" class="text-rose-600 hover:bg-rose-50 p-1.5 rounded-lg" title="ลบรายการบันทึกเวลา"><i class="fa-solid fa-trash"></i></button>
                     </div>
                 `;
                 listEl.appendChild(div);
@@ -850,15 +901,22 @@
         }
 
         window.deleteEmployee = function(name) {
-            if (!isAdmin) return;
-            employees = employees.filter(e => e !== name);
-            saveDataToFirebase(false);
+            const desc = `ต้องการลบชื่อพนักงาน <b>${name}</b> ออกจากรายชื่อใช่หรือไม่?`;
+            openDeleteConfirmModal('ยืนยันการลบพนักงาน', desc, () => {
+                employees = employees.filter(e => e !== name);
+                saveDataToFirebase(false);
+            });
         }
 
         window.deleteRecord = function(id) {
-            if (!isAdmin) return;
-            records = records.filter(r => r.id !== id);
-            saveDataToFirebase(false);
+            const targetRec = records.find(r => r.id === id);
+            const infoText = targetRec
+                ? `ต้องการลบประวัติการทำงานของ <b>${targetRec.emp}</b> (${targetRec.branch} • ${formatThaiDateFromStr(targetRec.dateStr)}) ใช่หรือไม่?`
+                : 'ต้องการลบรายการบันทึกเวลานี้ใช่หรือไม่?';
+            openDeleteConfirmModal('ยืนยันการลบประวัติการทำงาน', infoText, () => {
+                records = records.filter(r => r.id !== id);
+                saveDataToFirebase(false);
+            });
         }
     </script>
 </body>
