@@ -312,6 +312,24 @@
         </div>
     </div>
 
+    <!-- Modals: ADVANCE / เบิกเงินเดือนแบบระบุจำนวนเงิน -->
+    <div id="modal-advance" class="fixed inset-0 bg-black/60 z-50 flex items-center justify-center p-4 hidden">
+        <div class="bg-ciCream rounded-3xl max-w-sm w-full p-6 shadow-2xl space-y-3 border-2 border-amber-300">
+            <h3 class="text-base font-bold text-ciBrown text-center">เบิกเงินเดือน — <span id="advance-emp-label" class="text-amber-700"></span></h3>
+            <div>
+                <label class="block text-xs font-bold text-ciBrown/80 mb-1">จำนวนเงินที่ต้องการเบิก (บาท)</label>
+                <input type="number" id="advance-amount-input" step="any" min="0" placeholder="ระบุจำนวนเงิน เช่น 500" class="w-full bg-white border border-ciCream-border rounded-xl px-3.5 py-2.5 text-sm font-bold text-amber-800 shadow-sm focus:outline-none focus:ring-2 focus:ring-ciYellow">
+            </div>
+            <p class="text-[11px] text-ciBrown/70 bg-amber-50 border border-amber-200 rounded-xl px-3 py-2">
+                <i class="fa-regular fa-clock text-amber-700"></i> ระบบจะบันทึกวันและเวลาตามเวลาจริงตอนที่กดบันทึกข้อมูล
+            </p>
+            <div class="flex gap-2 pt-1">
+                <button onclick="closeAdvanceModal()" class="flex-1 bg-white py-3 rounded-xl border border-ciCream-border text-xs font-bold shadow-sm">ยกเลิก</button>
+                <button onclick="confirmAdvance()" class="flex-1 bg-amber-500 hover:bg-amber-600 text-ciBrown py-3 rounded-xl text-xs font-bold shadow">บันทึกข้อมูล</button>
+            </div>
+        </div>
+    </div>
+
     <!-- Firebase SDKs -->
     <script type="module">
         import { initializeApp } from "https://www.gstatic.com/firebasejs/10.12.0/firebase-app.js";
@@ -329,16 +347,16 @@
         let manualWorkDates = {};
         let dailyRates = {};
         let payouts = {};
+        let advances = {}; // { [emp]: [{ id, amount, timestamp, dateStr }] }
         let isAdmin = false;
         let currentTab = 'punch';
         let selectedEmpForAction = null;
         let pendingDeleteAction = null;
 
-        function getTodayLocalStr() {
-            const now = new Date();
-            const y = now.getFullYear();
-            const m = String(now.getMonth() + 1).padStart(2, '0');
-            const d = String(now.getDate()).padStart(2, '0');
+        function getTodayLocalStr(dateObj = new Date()) {
+            const y = dateObj.getFullYear();
+            const m = String(dateObj.getMonth() + 1).padStart(2, '0');
+            const d = String(dateObj.getDate()).padStart(2, '0');
             return `${y}-${m}-${d}`;
         }
 
@@ -348,6 +366,20 @@
             if (parts.length !== 3) return dateStr;
             const dObj = new Date(Number(parts[0]), Number(parts[1]) - 1, Number(parts[2]));
             return dObj.toLocaleDateString('th-TH', { year: 'numeric', month: 'short', day: 'numeric' });
+        }
+
+        function formatThaiDateTime(isoOrDateStr, fallbackDateStr = '') {
+            const dObj = isoOrDateStr ? new Date(isoOrDateStr) : null;
+            if (dObj && !isNaN(dObj.getTime())) {
+                return dObj.toLocaleString('th-TH', {
+                    year: 'numeric',
+                    month: 'short',
+                    day: 'numeric',
+                    hour: '2-digit',
+                    minute: '2-digit'
+                }) + ' น.';
+            }
+            return formatThaiDateFromStr(fallbackDateStr);
         }
 
         function getCombinedWorkDaysForEmp(emp) {
@@ -415,6 +447,15 @@
                     } else {
                         payouts = {};
                     }
+
+                    if (data.advances) {
+                        advances = {};
+                        Object.entries(data.advances).forEach(([emp, val]) => {
+                            advances[emp] = Array.isArray(val) ? val : Object.values(val || {});
+                        });
+                    } else {
+                        advances = {};
+                    }
                 }
                 updateEmployeeUI();
                 renderTodayLogs();
@@ -431,7 +472,8 @@
                 records: recObj,
                 manualWorkDates,
                 dailyRates,
-                payouts
+                payouts,
+                advances
             };
         }
 
@@ -585,7 +627,7 @@
                 branch,
                 type,
                 timestamp: now.toISOString(),
-                dateStr: getTodayLocalStr()
+                dateStr: getTodayLocalStr(now)
             };
             records.push(newRec);
             saveDataToFirebase(false);
@@ -673,6 +715,52 @@
             });
         }
 
+        window.openAdvanceModal = function(emp) {
+            selectedEmpForAction = emp;
+            document.getElementById('advance-emp-label').innerText = emp;
+            document.getElementById('advance-amount-input').value = '';
+            document.getElementById('modal-advance').classList.remove('hidden');
+            setTimeout(() => {
+                const inputEl = document.getElementById('advance-amount-input');
+                if (inputEl) inputEl.focus();
+            }, 50);
+        }
+
+        window.closeAdvanceModal = function() {
+            document.getElementById('modal-advance').classList.add('hidden');
+            selectedEmpForAction = null;
+        }
+
+        window.confirmAdvance = function() {
+            if (!selectedEmpForAction) return;
+            const amount = parseFloat(document.getElementById('advance-amount-input').value);
+            if (isNaN(amount) || amount <= 0) return alert('กรุณาระบุจำนวนเงินที่ต้องการเบิกให้ถูกต้องครับ');
+
+            const now = new Date();
+            if (!advances[selectedEmpForAction]) {
+                advances[selectedEmpForAction] = [];
+            }
+
+            advances[selectedEmpForAction].unshift({
+                id: 'adv_' + Date.now(),
+                amount,
+                timestamp: now.toISOString(),
+                dateStr: getTodayLocalStr(now)
+            });
+
+            saveDataToFirebase(false);
+            closeAdvanceModal();
+        }
+
+        window.deleteAdvance = function(emp, advanceId, amount = 0, timestamp = '', dateStr = '') {
+            const desc = `ต้องการลบรายการเบิกเงินเดือนของ <b>${emp}</b><br>ยอด ${Number(amount).toLocaleString()} บาท (${formatThaiDateTime(timestamp, dateStr)}) ใช่หรือไม่?`;
+            openDeleteConfirmModal('ยืนยันการลบรายการเบิกเงินเดือน', desc, () => {
+                if (!advances[emp]) return;
+                advances[emp] = advances[emp].filter(a => a.id !== advanceId);
+                saveDataToFirebase(false);
+            });
+        }
+
         window.renderSummary = function() {
             const container = document.getElementById('summary-content');
             if (!container) return;
@@ -686,7 +774,11 @@
 
                 const empPayouts = payouts[emp] || [];
                 const totalPaid = empPayouts.reduce((sum, p) => sum + (Number(p.amount) || 0), 0);
-                const remainingBalance = totalIncome - totalPaid;
+
+                const empAdvances = advances[emp] || [];
+                const totalAdvanced = empAdvances.reduce((sum, a) => sum + (Number(a.amount) || 0), 0);
+
+                const remainingBalance = totalIncome - totalPaid - totalAdvanced;
 
                 let branchCounts = {};
                 empRecs.forEach(r => {
@@ -696,6 +788,24 @@
                     branchCounts[entry.branch] = (branchCounts[entry.branch] || 0) + 1;
                 });
                 let branchStr = Object.entries(branchCounts).map(([b, c]) => `${b}: ${c} ครั้ง`).join(', ') || 'ยังไม่มีข้อมูลร้าน';
+
+                const advanceHistoryHtml = empAdvances.length > 0
+                    ? `<div class="mt-2 pt-2 border-t border-amber-200/80 space-y-1.5">
+                        <div class="text-[11px] font-bold text-amber-800 flex items-center justify-between">
+                            <span><i class="fa-solid fa-hand-holding-dollar"></i> ประวัติการเบิกเงินเดือน (${empAdvances.length} ครั้ง)</span>
+                            <span>เบิกแล้วรวม ${totalAdvanced.toLocaleString()} บ.</span>
+                        </div>
+                        ${empAdvances.map(a => `
+                            <div class="flex items-center justify-between bg-white/90 border border-amber-200 rounded-xl px-2.5 py-1.5 text-[11px]">
+                                <div>
+                                    <span class="font-bold text-amber-800">${Number(a.amount).toLocaleString()} บาท</span>
+                                    <span class="text-gray-500 ml-1.5">• ${formatThaiDateTime(a.timestamp, a.dateStr)}</span>
+                                </div>
+                                ${isAdmin ? `<button onclick="deleteAdvance('${emp}', '${a.id}', ${Number(a.amount) || 0}, '${a.timestamp || ''}', '${a.dateStr || ''}')" class="text-rose-600 hover:bg-rose-50 px-1.5 py-0.5 rounded" title="ลบรายการเบิกเงินเดือน"><i class="fa-solid fa-trash"></i></button>` : ''}
+                            </div>
+                        `).join('')}
+                    </div>`
+                    : '';
 
                 const payoutHistoryHtml = empPayouts.length > 0
                     ? `<div class="mt-2 pt-2 border-t border-emerald-200/70 space-y-1.5">
@@ -716,10 +826,14 @@
                     : `<div class="mt-1.5 text-[10px] text-gray-400">ยังไม่เคยบันทึกการจ่ายเงิน</div>`;
 
                 const payoutButtonHtml = isAdmin
-                    ? `<button onclick="openPayoutModal('${emp}', ${remainingBalance > 0 ? remainingBalance : totalIncome})" class="bg-emerald-600 hover:bg-emerald-700 text-white px-3 py-2 rounded-xl text-[11px] font-bold shadow transition flex items-center gap-1 shrink-0">
+                    ? `<button onclick="openPayoutModal('${emp}', ${remainingBalance > 0 ? remainingBalance : totalIncome})" class="bg-emerald-600 hover:bg-emerald-700 text-white px-3 py-2 rounded-xl text-[11px] font-bold shadow transition flex items-center justify-center gap-1 w-full">
                         <i class="fa-solid fa-check-double"></i> จ่ายเงินแล้ว
                     </button>`
-                    : `<span class="text-[10px] text-gray-400 bg-white/80 border border-gray-200 px-2.5 py-1 rounded-lg shrink-0"><i class="fa-solid fa-lock"></i> เฉพาะแอดมิน</span>`;
+                    : `<span class="text-[10px] text-gray-400 bg-white/80 border border-gray-200 px-2.5 py-1.5 rounded-lg text-center block"><i class="fa-solid fa-lock"></i> เฉพาะแอดมิน</span>`;
+
+                const advanceButtonHtml = `<button onclick="openAdvanceModal('${emp}')" class="bg-amber-400 hover:bg-amber-500 text-ciBrown px-3 py-2 rounded-xl text-[11px] font-bold shadow transition flex items-center justify-center gap-1 w-full">
+                    <i class="fa-solid fa-hand-holding-dollar"></i> เบิกเงินเดือน
+                </button>`;
 
                 const card = document.createElement('div');
                 card.className = "bg-white border border-ciCream-border rounded-2xl p-3.5 shadow-sm space-y-2 text-xs";
@@ -736,14 +850,18 @@
                         </div>
                     </div>
                     <div class="border-t pt-2.5 bg-amber-50/60 p-2.5 rounded-xl space-y-2">
-                        <div class="flex justify-between items-center gap-2">
+                        <div class="flex justify-between items-start gap-2">
                             <div>
                                 <span class="text-gray-600 font-medium block">รายได้รวม (เรท ${rate} บ./วัน):</span>
                                 <span class="text-sm font-extrabold text-emerald-700">${totalIncome.toLocaleString()} บาท</span>
-                                ${totalPaid > 0 ? `<span class="block text-[10px] font-semibold ${remainingBalance > 0 ? 'text-amber-700' : 'text-emerald-700'}">คงเหลือค้างจ่าย: ${remainingBalance.toLocaleString()} บาท</span>` : ''}
+                                ${(totalPaid > 0 || totalAdvanced > 0) ? `<span class="block text-[10px] font-semibold ${remainingBalance > 0 ? 'text-amber-700' : 'text-emerald-700'}">คงเหลือสุทธิ: ${remainingBalance.toLocaleString()} บาท</span>` : ''}
                             </div>
-                            ${payoutButtonHtml}
+                            <div class="flex flex-col gap-1.5 shrink-0 min-w-[112px]">
+                                ${payoutButtonHtml}
+                                ${advanceButtonHtml}
+                            </div>
                         </div>
+                        ${advanceHistoryHtml}
                         ${payoutHistoryHtml}
                     </div>
                 `;
