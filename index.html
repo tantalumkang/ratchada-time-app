@@ -312,7 +312,7 @@
         </div>
     </div>
 
-    <!-- Modals: ADVANCE / เบิกเงินเดือนแบบระบุจำนวนเงิน -->
+    <!-- Modals: ADVANCE / เบิกเงินเดือนแบบระบุจำนวนเงิน (เฉพาะแอดมิน) -->
     <div id="modal-advance" class="fixed inset-0 bg-black/60 z-50 flex items-center justify-center p-4 hidden">
         <div class="bg-ciCream rounded-3xl max-w-sm w-full p-6 shadow-2xl space-y-3 border-2 border-amber-300">
             <h3 class="text-base font-bold text-ciBrown text-center">เบิกเงินเดือน — <span id="advance-emp-label" class="text-amber-700"></span></h3>
@@ -347,7 +347,7 @@
         let manualWorkDates = {};
         let dailyRates = {};
         let payouts = {};
-        let advances = {}; // { [emp]: [{ id, amount, timestamp, dateStr }] }
+        let advances = {};
         let isAdmin = false;
         let currentTab = 'punch';
         let selectedEmpForAction = null;
@@ -716,6 +716,10 @@
         }
 
         window.openAdvanceModal = function(emp) {
+            if (!isAdmin) {
+                document.getElementById('modal-admin-login').classList.remove('hidden');
+                return;
+            }
             selectedEmpForAction = emp;
             document.getElementById('advance-emp-label').innerText = emp;
             document.getElementById('advance-amount-input').value = '';
@@ -732,6 +736,11 @@
         }
 
         window.confirmAdvance = function() {
+            if (!isAdmin) {
+                alert('เฉพาะแอดมินเท่านั้นที่สามารถบันทึกการเบิกเงินเดือนได้ครับ');
+                closeAdvanceModal();
+                return;
+            }
             if (!selectedEmpForAction) return;
             const amount = parseFloat(document.getElementById('advance-amount-input').value);
             if (isNaN(amount) || amount <= 0) return alert('กรุณาระบุจำนวนเงินที่ต้องการเบิกให้ถูกต้องครับ');
@@ -825,15 +834,16 @@
                     </div>`
                     : `<div class="mt-1.5 text-[10px] text-gray-400">ยังไม่เคยบันทึกการจ่ายเงิน</div>`;
 
-                const payoutButtonHtml = isAdmin
-                    ? `<button onclick="openPayoutModal('${emp}', ${remainingBalance > 0 ? remainingBalance : totalIncome})" class="bg-emerald-600 hover:bg-emerald-700 text-white px-3 py-2 rounded-xl text-[11px] font-bold shadow transition flex items-center justify-center gap-1 w-full">
-                        <i class="fa-solid fa-check-double"></i> จ่ายเงินแล้ว
-                    </button>`
-                    : `<span class="text-[10px] text-gray-400 bg-white/80 border border-gray-200 px-2.5 py-1.5 rounded-lg text-center block"><i class="fa-solid fa-lock"></i> เฉพาะแอดมิน</span>`;
-
-                const advanceButtonHtml = `<button onclick="openAdvanceModal('${emp}')" class="bg-amber-400 hover:bg-amber-500 text-ciBrown px-3 py-2 rounded-xl text-[11px] font-bold shadow transition flex items-center justify-center gap-1 w-full">
-                    <i class="fa-solid fa-hand-holding-dollar"></i> เบิกเงินเดือน
-                </button>`;
+                const adminActionButtonsHtml = isAdmin
+                    ? `<div class="flex flex-col gap-1.5 shrink-0 min-w-[112px]">
+                        <button onclick="openPayoutModal('${emp}', ${remainingBalance > 0 ? remainingBalance : totalIncome})" class="bg-emerald-600 hover:bg-emerald-700 text-white px-3 py-2 rounded-xl text-[11px] font-bold shadow transition flex items-center justify-center gap-1 w-full">
+                            <i class="fa-solid fa-check-double"></i> จ่ายเงินแล้ว
+                        </button>
+                        <button onclick="openAdvanceModal('${emp}')" class="bg-amber-400 hover:bg-amber-500 text-ciBrown px-3 py-2 rounded-xl text-[11px] font-bold shadow transition flex items-center justify-center gap-1 w-full">
+                            <i class="fa-solid fa-hand-holding-dollar"></i> เบิกเงินเดือน
+                        </button>
+                    </div>`
+                    : `<span class="text-[10px] text-gray-400 bg-white/80 border border-gray-200 px-2.5 py-1.5 rounded-lg text-center block shrink-0"><i class="fa-solid fa-lock"></i> เฉพาะแอดมิน</span>`;
 
                 const card = document.createElement('div');
                 card.className = "bg-white border border-ciCream-border rounded-2xl p-3.5 shadow-sm space-y-2 text-xs";
@@ -856,10 +866,7 @@
                                 <span class="text-sm font-extrabold text-emerald-700">${totalIncome.toLocaleString()} บาท</span>
                                 ${(totalPaid > 0 || totalAdvanced > 0) ? `<span class="block text-[10px] font-semibold ${remainingBalance > 0 ? 'text-amber-700' : 'text-emerald-700'}">คงเหลือสุทธิ: ${remainingBalance.toLocaleString()} บาท</span>` : ''}
                             </div>
-                            <div class="flex flex-col gap-1.5 shrink-0 min-w-[112px]">
-                                ${payoutButtonHtml}
-                                ${advanceButtonHtml}
-                            </div>
+                            ${adminActionButtonsHtml}
                         </div>
                         ${advanceHistoryHtml}
                         ${payoutHistoryHtml}
